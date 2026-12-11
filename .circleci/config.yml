@@ -63,3 +63,35 @@ workflows:
               ignore: /.*/
             tags:
               only: /^rancher-auth-v.*/
+
+  # Executor v2 beside v1. Tags look like executor-v2-2.0.0-beta.87-bnb.1, which
+  # the v1 workflow's /^v.*/ filter does not match.
+  publish-v2:
+    jobs:
+      - drydock/build-and-push:
+          name: publish-v2-image
+          built-image: registry.digitalocean.com/brandnewbox/executor-v2:${CIRCLE_TAG}
+          build-target: runtime
+          dockerfile-path: ./v2/Dockerfile
+          context: DO_BNB_REGISTRY
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^executor-v2-.*/
+      - drydock/create-deployment:
+          name: deploy-v2-image
+          rancher-context: c-tmnrk:p-l87zj
+          rancher-namespace: executor-v2
+          rancher-deployment: executor-v2
+          rancher-container: executor-v2
+          image: registry.digitalocean.com/brandnewbox/executor-v2:${CIRCLE_TAG}
+          should-update-credentials: false
+          context: DO_BNB_REGISTRY
+          requires:
+            - publish-v2-image
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^executor-v2-.*/

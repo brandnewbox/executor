@@ -1,0 +1,4907 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "Rancher Kubernetes",
+  "version": "1.0.0",
+  "description": "Access to the Kubernetes clusters you can see in Rancher (rancher2.brandnewops.com), like kubectl through Rancher. Calls run as the person who connected, so Rancher's permissions decide which clusters, namespaces and resources are visible and changeable.\n\nStart with clusters.listClusters to get a cluster `id` (for example `c-2tlm8`); every other operation takes it as `clusterId`. Typed operations cover the common resources (pods, logs, events, deployments, statefulsets, daemonsets, replicasets, jobs, cronjobs, services, ingresses, configmaps, persistent volume claims, nodes, namespaces). For anything else, use discovery.listApiGroups / discovery.listApiResources to find the group, version and plural resource name, then the generic resources.* operations.\n\nList operations return full Kubernetes objects and Kubernetes applies no default page size: always pass `limit` (for example 100), follow `metadata.continue` for more, and map results down to the fields you need before returning them. Secrets are deliberately not exposed.\n\nOperations tagged `changes` modify the cluster and require approval."
+ },
+ "servers": [
+  {
+   "url": "https://rancher2.brandnewops.com"
+  }
+ ],
+ "security": [
+  {
+   "rancher": [
+    "openid",
+    "profile",
+    "offline_access"
+   ]
+  }
+ ],
+ "tags": [
+  {
+   "name": "clusters",
+   "description": "Rancher clusters you can access"
+  },
+  {
+   "name": "namespaces",
+   "description": "Kubernetes namespaces"
+  },
+  {
+   "name": "discovery",
+   "description": "Find API groups, versions and resource names in a cluster"
+  },
+  {
+   "name": "resources",
+   "description": "Generic read access to resources in named API groups (CRDs and built-in groups)"
+  },
+  {
+   "name": "pods",
+   "description": "Pods and pod logs"
+  },
+  {
+   "name": "events",
+   "description": "Kubernetes events (warnings, scheduling, restarts, failures)"
+  },
+  {
+   "name": "deployments",
+   "description": "Deployments"
+  },
+  {
+   "name": "statefulsets",
+   "description": "StatefulSets"
+  },
+  {
+   "name": "daemonsets",
+   "description": "DaemonSets"
+  },
+  {
+   "name": "replicasets",
+   "description": "ReplicaSets"
+  },
+  {
+   "name": "jobs",
+   "description": "Jobs"
+  },
+  {
+   "name": "cronjobs",
+   "description": "CronJobs"
+  },
+  {
+   "name": "services",
+   "description": "Services"
+  },
+  {
+   "name": "ingresses",
+   "description": "Ingresses"
+  },
+  {
+   "name": "configmaps",
+   "description": "ConfigMaps"
+  },
+  {
+   "name": "storage",
+   "description": "Persistent volume claims and persistent volumes"
+  },
+  {
+   "name": "nodes",
+   "description": "Cluster nodes"
+  },
+  {
+   "name": "changes",
+   "description": "Operations that change a cluster (scale, restart, delete, patch, create). Each one requires approval."
+  }
+ ],
+ "paths": {
+  "/v1/management.cattle.io.clusters": {
+   "get": {
+    "operationId": "listClusters",
+    "summary": "List the Kubernetes clusters you can access",
+    "description": "List the Kubernetes clusters in Rancher that you can access, with their cluster ID, display name, state, Kubernetes version and node count. Use a cluster's `id` (for example `c-2tlm8` or `local`) as `clusterId` in every other operation; `spec.displayName` is its human-readable name, so match on that when someone names a cluster.",
+    "tags": [
+     "clusters"
+    ],
+    "responses": {
+     "200": {
+      "description": "Clusters visible to the signed-in person",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClusterCollection"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     }
+    }
+   }
+  },
+  "/v1/management.cattle.io.clusters/{clusterId}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "getCluster",
+    "summary": "Get one cluster",
+    "description": "Get one Rancher cluster by cluster ID: display name, state, whether Rancher's agent is connected, Kubernetes version, node count, conditions, and requested/allocatable CPU and memory.",
+    "tags": [
+     "clusters"
+    ],
+    "responses": {
+     "200": {
+      "description": "The cluster",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Cluster"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespaces",
+    "summary": "List namespaces in a cluster",
+    "description": "List the namespaces in a cluster (like `kubectl get namespaces`). The Rancher project a namespace belongs to is in the `field.cattle.io/projectId` annotation. If you only have access to some namespaces this can be forbidden; the namespaced operations still work for namespaces you can read.",
+    "tags": [
+     "namespaces"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Namespaces",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NamespaceList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "getNamespace",
+    "summary": "Get one namespace",
+    "description": "Get one namespace in a cluster, with its labels, annotations (including the Rancher project in `field.cattle.io/projectId`) and phase.",
+    "tags": [
+     "namespaces"
+    ],
+    "responses": {
+     "200": {
+      "description": "The namespace",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Namespace"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listApiGroups",
+    "summary": "List API groups and versions in a cluster",
+    "description": "List the API groups and versions a cluster serves (like `kubectl api-versions`), including CRD groups such as `cert-manager.io`. Use a group's `name` and `preferredVersion.version` with discovery.listApiResources and the generic resources.* operations. The core group (pods, services, ...) is not listed here; see discovery.listCoreApiResources.",
+    "tags": [
+     "discovery"
+    ],
+    "responses": {
+     "200": {
+      "description": "API groups",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/APIGroupList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/{group}/{version}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/group"
+    },
+    {
+     "$ref": "#/components/parameters/version"
+    }
+   ],
+   "get": {
+    "operationId": "listApiResources",
+    "summary": "List resource types in an API group version",
+    "description": "List the resource types in one API group version (like `kubectl api-resources --api-group=<group>`): plural `name` to use as `resource`, `kind`, whether it is `namespaced`, and the allowed `verbs`. Names containing `/` are subresources (for example `deployments/scale`).",
+    "tags": [
+     "discovery"
+    ],
+    "responses": {
+     "200": {
+      "description": "Resource types",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/APIResourceList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listCoreApiResources",
+    "summary": "List core (v1) resource types",
+    "description": "List the resource types in the core `v1` API (pods, services, configmaps, events, nodes, namespaces, ...), with plural name, kind, whether each is namespaced, and allowed verbs.",
+    "tags": [
+     "discovery"
+    ],
+    "responses": {
+     "200": {
+      "description": "Resource types",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/APIResourceList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/{group}/{version}/{resource}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/group"
+    },
+    {
+     "$ref": "#/components/parameters/version"
+    },
+    {
+     "$ref": "#/components/parameters/resource"
+    }
+   ],
+   "get": {
+    "operationId": "listResources",
+    "summary": "List any resource type across all namespaces (generic)",
+    "description": "Generic list (like `kubectl get <resource>.<group> -A`) for any resource type in a named API group, including CRDs: across all namespaces for namespaced types, or all objects for cluster-scoped types. For example group `networking.k8s.io`, version `v1`, resource `ingressclasses`; or `cert-manager.io`/`v1`/`certificates`. Find names with discovery.listApiGroups and discovery.listApiResources. Core resources (pods, services, configmaps, ...) have no group; use their typed operations.",
+    "tags": [
+     "resources"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Objects of the requested type",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/{group}/{version}/{resource}/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/group"
+    },
+    {
+     "$ref": "#/components/parameters/version"
+    },
+    {
+     "$ref": "#/components/parameters/resource"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getClusterScopedResource",
+    "summary": "Get one cluster-scoped object of any type (generic)",
+    "description": "Generic get (like `kubectl get <resource>.<group> <name> -o yaml`) for one cluster-scoped object in a named API group, for example a ClusterIssuer (`cert-manager.io`/`v1`/`clusterissuers`) or a StorageClass (`storage.k8s.io`/`v1`/`storageclasses`). For namespaced types use resources.getResource.",
+    "tags": [
+     "resources"
+    ],
+    "responses": {
+     "200": {
+      "description": "The object",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/{group}/{version}/namespaces/{namespace}/{resource}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/group"
+    },
+    {
+     "$ref": "#/components/parameters/version"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/resource"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedResources",
+    "summary": "List any resource type in one namespace (generic)",
+    "description": "Generic list (like `kubectl get <resource>.<group> -n <namespace>`) for any namespaced resource type in a named API group, including CRDs, for example `networking.k8s.io`/`v1`/`networkpolicies`, `autoscaling`/`v2`/`horizontalpodautoscalers`, `policy`/`v1`/`poddisruptionbudgets` or `cert-manager.io`/`v1`/`certificates`.",
+    "tags": [
+     "resources"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Objects of the requested type",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createResource",
+    "summary": "Create an object of any namespaced type (generic)",
+    "description": "CHANGES THE CLUSTER; requires approval. Creates a new object in a namespace (like `kubectl create -f`) for any namespaced resource type in a named API group. Pass the full object as `body` (a JSON object, with apiVersion, kind and metadata.name). For example, to run a CronJob now (like `kubectl create job --from=cronjob/<name>`), read the CronJob, then create group `batch`, version `v1`, resource `jobs` with body `{apiVersion: \"batch/v1\", kind: \"Job\", metadata: {name: \"<cronjob>-manual-<suffix>\", annotations: {\"cronjob.kubernetes.io/instantiate\": \"manual\"}}, spec: <cronjob.spec.jobTemplate.spec>}`. Pass `dryRun: \"All\"` to validate without saving.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KubernetesObject"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created object",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Dry-run result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/{group}/{version}/namespaces/{namespace}/{resource}/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/group"
+    },
+    {
+     "$ref": "#/components/parameters/version"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/resource"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getResource",
+    "summary": "Get one namespaced object of any type (generic)",
+    "description": "Generic get (like `kubectl get <resource>.<group> <name> -n <namespace> -o yaml`) for one namespaced object in a named API group, including CRDs, for example a Certificate (`cert-manager.io`/`v1`/`certificates`) or a HorizontalPodAutoscaler (`autoscaling`/`v2`/`horizontalpodautoscalers`).",
+    "tags": [
+     "resources"
+    ],
+    "responses": {
+     "200": {
+      "description": "The object",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   },
+   "patch": {
+    "operationId": "patchResource",
+    "summary": "Patch an object of any namespaced type (generic)",
+    "description": "CHANGES THE CLUSTER; requires approval. Patches one namespaced object in a named API group (like `kubectl patch <resource>.<group> <name> -n <namespace>`), for example suspending a CronJob (group `batch`, version `v1`, resource `cronjobs`, body `JSON.stringify({spec: {suspend: true}})`). `body` must be a JSON string, not an object: an object is sent as application/json, which Kubernetes rejects for PATCH. `contentType` picks the patch format: application/merge-patch+json (default; works for every type including CRDs), application/strategic-merge-patch+json (built-in types only; merges lists such as containers by name) or application/json-patch+json (an array of operations). Pass `dryRun: \"All\"` to see the result without saving. For core resources (configmaps, services, ...) use changes.patchCoreResource.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "requestBody": {
+     "$ref": "#/components/requestBodies/Patch"
+    },
+    "responses": {
+     "200": {
+      "description": "The patched object",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "415": {
+      "$ref": "#/components/responses/UnsupportedPatch"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/{resource}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/coreResource"
+    }
+   ],
+   "post": {
+    "operationId": "createCoreResource",
+    "summary": "Create a core (v1) object such as a configmap or service",
+    "description": "CHANGES THE CLUSTER; requires approval. Creates a new object of a core `v1` type in a namespace (like `kubectl create -f`), for example a configmap (`resource: \"configmaps\"`, body `{apiVersion: \"v1\", kind: \"ConfigMap\", metadata: {name: \"...\"}, data: {...}}`). Pass the full object as `body` (a JSON object). Do not use this for secrets. Pass `dryRun: \"All\"` to validate without saving.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KubernetesObject"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created object",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Dry-run result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/{resource}/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/coreResource"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "patch": {
+    "operationId": "patchCoreResource",
+    "summary": "Patch a core (v1) object such as a configmap, service or PVC",
+    "description": "CHANGES THE CLUSTER; requires approval. Patches one namespaced object of a core `v1` type (like `kubectl patch <resource> <name> -n <namespace>`), for example a configmap (`resource: \"configmaps\"`, body `JSON.stringify({data: {KEY: \"value\"}})`), a service or a persistentvolumeclaim. Do not use this on secrets: the response would contain the secret's values. `body` must be a JSON string, not an object: an object is sent as application/json, which Kubernetes rejects for PATCH. `contentType` picks the patch format: application/merge-patch+json (default), application/strategic-merge-patch+json or application/json-patch+json. Pass `dryRun: \"All\"` to see the result without saving.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "requestBody": {
+     "$ref": "#/components/requestBodies/Patch"
+    },
+    "responses": {
+     "200": {
+      "description": "The patched object",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "415": {
+      "$ref": "#/components/responses/UnsupportedPatch"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/pods": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listPods",
+    "summary": "List pods in all namespaces",
+    "description": "List pods across all namespaces in a cluster (like `kubectl get pods -A`), with phase, node, containers, readiness and restart counts. Useful fieldSelectors: `status.phase!=Running` (not running), `spec.nodeName=<node>` (pods on a node), `metadata.namespace=<ns>`. Pods are large: pass `limit` and map each pod to the fields you need.",
+    "tags": [
+     "pods"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Pods",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PodList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/pods": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedPods",
+    "summary": "List pods in a namespace",
+    "description": "List pods in one namespace (like `kubectl get pods -n <namespace>`), with phase, node, containers, readiness and restart counts. To find a deployment's pods, pass its `spec.selector.matchLabels` as labelSelector (for example `app=web`).",
+    "tags": [
+     "pods"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Pods",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PodList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/pods/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getPod",
+    "summary": "Get one pod",
+    "description": "Get one pod (like `kubectl get pod <name> -o yaml`): containers and images, node, phase, conditions, and per-container state (waiting reasons such as CrashLoopBackOff or ImagePullBackOff, last termination reason and exit code, restart count).",
+    "tags": [
+     "pods"
+    ],
+    "responses": {
+     "200": {
+      "description": "The pod",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pod"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deletePod",
+    "summary": "Delete a pod so its controller recreates it",
+    "description": "CHANGES THE CLUSTER; requires approval. Deletes one pod (like `kubectl delete pod <name> -n <namespace>`). A pod owned by a deployment, statefulset, daemonset or job is replaced by a new one, so this forces a restart of that one pod; a pod with no owner is gone for good. To restart every pod of a workload, use changes.restartDeployment / restartStatefulSet / restartDaemonSet.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "name": "gracePeriodSeconds",
+      "in": "query",
+      "description": "Seconds to wait before killing the pod; omit for the pod's own setting. 0 kills it immediately.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The pod, now terminating",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pod"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/pods/{name}/log": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getPodLog",
+    "summary": "Get recent log lines from a pod container",
+    "description": "Get recent logs from a pod's container as plain text (like `kubectl logs <pod> -c <container> --tail=200`). Always pass `tailLines` or `sinceSeconds`, and `limitBytes` (at most 60000), to keep the result small; following logs is not supported. If the pod has more than one container, `container` is required (container names are in `spec.containers[].name` from pods.getPod, and init containers in `spec.initContainers`); without it Kubernetes returns 400. For a crashing container (CrashLoopBackOff), pass `previous: true` to read the log of the run that crashed.",
+    "tags": [
+     "pods"
+    ],
+    "parameters": [
+     {
+      "name": "container",
+      "in": "query",
+      "description": "Container name; required when the pod has more than one container. See spec.containers[].name (or spec.initContainers[].name) in pods.getPod.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tailLines",
+      "in": "query",
+      "description": "Number of lines from the end of the log to return, e.g. 200",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "name": "sinceSeconds",
+      "in": "query",
+      "description": "Only return lines from the last N seconds",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "name": "previous",
+      "in": "query",
+      "description": "Return the log of the previous (crashed or restarted) container instance",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "name": "timestamps",
+      "in": "query",
+      "description": "Prefix each line with its timestamp",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "name": "limitBytes",
+      "in": "query",
+      "description": "Maximum number of bytes to return; Kubernetes has no default, so pass one (at most 60000 keeps the result under Executor's output limit)",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Log text",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad request, e.g. `container` is missing for a multi-container pod",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Status"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/events": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listEvents",
+    "summary": "List events in all namespaces",
+    "description": "List Kubernetes events across all namespaces (like `kubectl get events -A`): warnings, failed scheduling, image pull errors, OOM kills, restarts, probe failures. Useful fieldSelectors: `type=Warning`, `involvedObject.name=<pod or deployment name>`, `involvedObject.kind=Pod`, `reason=BackOff`. Events are returned in no particular order; sort by `lastTimestamp` (or `eventTime` when that is empty). Kubernetes keeps events for about an hour.",
+    "tags": [
+     "events"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Events",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/events": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedEvents",
+    "summary": "List events in a namespace",
+    "description": "List Kubernetes events in one namespace (like `kubectl get events -n <namespace>` or the Events section of `kubectl describe`). To see why one pod or deployment is failing, pass fieldSelector `involvedObject.name=<name>`; add `type=Warning` (comma-separated, e.g. `involvedObject.name=web-123,type=Warning`) for warnings only. Sort by `lastTimestamp` (or `eventTime`). Kubernetes keeps events for about an hour.",
+    "tags": [
+     "events"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Events",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/deployments": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listDeployments",
+    "summary": "List deployments in all namespaces",
+    "description": "List deployments across all namespaces in a cluster (like `kubectl get deployments -A`), with desired, ready, updated and available replica counts, container images and rollout conditions.",
+    "tags": [
+     "deployments"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Deployments",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/deployments": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedDeployments",
+    "summary": "List deployments in a namespace",
+    "description": "List deployments in one namespace (like `kubectl get deployments -n <namespace>`), with desired, ready, updated and available replica counts, container images and rollout conditions.",
+    "tags": [
+     "deployments"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Deployments",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeploymentList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/deployments/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getDeployment",
+    "summary": "Get one deployment",
+    "description": "Get one deployment (like `kubectl get deployment <name> -o yaml` or `kubectl rollout status`): replica counts, containers and images, rollout conditions (Available, Progressing). Its pods match `spec.selector.matchLabels`; pass those as labelSelector to pods.listNamespacedPods.",
+    "tags": [
+     "deployments"
+    ],
+    "responses": {
+     "200": {
+      "description": "The deployment",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Deployment"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   },
+   "patch": {
+    "operationId": "restartDeployment",
+    "summary": "Rollout restart a deployment",
+    "description": "CHANGES THE CLUSTER; requires approval. Restarts all pods of a deployment with a rolling update (like `kubectl rollout restart deployment <name>`) by setting the `kubectl.kubernetes.io/restartedAt` annotation on its pod template. `body` must be this JSON string with the current time: `JSON.stringify({spec: {template: {metadata: {annotations: {\"kubectl.kubernetes.io/restartedAt\": new Date().toISOString()}}}}})`. Watch progress with deployments.getDeployment.",
+    "tags": [
+     "changes"
+    ],
+    "requestBody": {
+     "$ref": "#/components/requestBodies/RestartPatch"
+    },
+    "responses": {
+     "200": {
+      "description": "The deployment, now rolling out",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Deployment"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "415": {
+      "$ref": "#/components/responses/UnsupportedPatch"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/deployments/{name}/scale": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "patch": {
+    "operationId": "scaleDeployment",
+    "summary": "Scale a deployment to a number of replicas",
+    "description": "CHANGES THE CLUSTER; requires approval. Sets the number of replicas (pods) of a deployment (like `kubectl scale deployment <name> --replicas=N`); 0 stops all of its pods. `body` must be a JSON string: `JSON.stringify({spec: {replicas: 3}})`. A HorizontalPodAutoscaler on the deployment may change it back.",
+    "tags": [
+     "changes"
+    ],
+    "requestBody": {
+     "$ref": "#/components/requestBodies/ScalePatch"
+    },
+    "responses": {
+     "200": {
+      "description": "The new scale",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scale"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "415": {
+      "$ref": "#/components/responses/UnsupportedPatch"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/statefulsets": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listStatefulSets",
+    "summary": "List statefulsets in all namespaces",
+    "description": "List statefulsets across all namespaces in a cluster (like `kubectl get statefulsets -A`), with desired and ready replica counts and container images. Databases and other stateful services usually run as statefulsets.",
+    "tags": [
+     "statefulsets"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "StatefulSets",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StatefulSetList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/statefulsets": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedStatefulSets",
+    "summary": "List statefulsets in a namespace",
+    "description": "List statefulsets in one namespace (like `kubectl get statefulsets -n <namespace>`), with desired and ready replica counts and container images.",
+    "tags": [
+     "statefulsets"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "StatefulSets",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StatefulSetList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/statefulsets/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getStatefulSet",
+    "summary": "Get one statefulset",
+    "description": "Get one statefulset (like `kubectl get statefulset <name> -o yaml`): replica counts, current and update revisions, containers and images. Its pods are named `<name>-0`, `<name>-1`, ... and match `spec.selector.matchLabels`.",
+    "tags": [
+     "statefulsets"
+    ],
+    "responses": {
+     "200": {
+      "description": "The statefulset",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StatefulSet"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   },
+   "patch": {
+    "operationId": "restartStatefulSet",
+    "summary": "Rollout restart a statefulset",
+    "description": "CHANGES THE CLUSTER; requires approval. Restarts all pods of a statefulset one at a time (like `kubectl rollout restart statefulset <name>`) by setting the `kubectl.kubernetes.io/restartedAt` annotation on its pod template. `body` must be this JSON string with the current time: `JSON.stringify({spec: {template: {metadata: {annotations: {\"kubectl.kubernetes.io/restartedAt\": new Date().toISOString()}}}}})`. Watch progress with statefulsets.getStatefulSet.",
+    "tags": [
+     "changes"
+    ],
+    "requestBody": {
+     "$ref": "#/components/requestBodies/RestartPatch"
+    },
+    "responses": {
+     "200": {
+      "description": "The statefulset, now rolling out",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StatefulSet"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "415": {
+      "$ref": "#/components/responses/UnsupportedPatch"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/statefulsets/{name}/scale": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "patch": {
+    "operationId": "scaleStatefulSet",
+    "summary": "Scale a statefulset to a number of replicas",
+    "description": "CHANGES THE CLUSTER; requires approval. Sets the number of replicas (pods) of a statefulset (like `kubectl scale statefulset <name> --replicas=N`); 0 stops all of its pods, and scaling down removes the highest-numbered pods first. `body` must be a JSON string: `JSON.stringify({spec: {replicas: 3}})`.",
+    "tags": [
+     "changes"
+    ],
+    "requestBody": {
+     "$ref": "#/components/requestBodies/ScalePatch"
+    },
+    "responses": {
+     "200": {
+      "description": "The new scale",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Scale"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "415": {
+      "$ref": "#/components/responses/UnsupportedPatch"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/daemonsets": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listDaemonSets",
+    "summary": "List daemonsets in all namespaces",
+    "description": "List daemonsets (one pod per node) across all namespaces in a cluster (like `kubectl get daemonsets -A`), with desired, ready and available pod counts and container images.",
+    "tags": [
+     "daemonsets"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "DaemonSets",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DaemonSetList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/daemonsets": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedDaemonSets",
+    "summary": "List daemonsets in a namespace",
+    "description": "List daemonsets in one namespace (like `kubectl get daemonsets -n <namespace>`), with desired, ready and available pod counts and container images.",
+    "tags": [
+     "daemonsets"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "DaemonSets",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DaemonSetList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/daemonsets/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getDaemonSet",
+    "summary": "Get one daemonset",
+    "description": "Get one daemonset (like `kubectl get daemonset <name> -o yaml`): pod counts per node (desired, ready, available, misscheduled), containers and images.",
+    "tags": [
+     "daemonsets"
+    ],
+    "responses": {
+     "200": {
+      "description": "The daemonset",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DaemonSet"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   },
+   "patch": {
+    "operationId": "restartDaemonSet",
+    "summary": "Rollout restart a daemonset",
+    "description": "CHANGES THE CLUSTER; requires approval. Restarts the daemonset's pod on every node with a rolling update (like `kubectl rollout restart daemonset <name>`) by setting the `kubectl.kubernetes.io/restartedAt` annotation on its pod template. `body` must be this JSON string with the current time: `JSON.stringify({spec: {template: {metadata: {annotations: {\"kubectl.kubernetes.io/restartedAt\": new Date().toISOString()}}}}})`. Watch progress with daemonsets.getDaemonSet.",
+    "tags": [
+     "changes"
+    ],
+    "requestBody": {
+     "$ref": "#/components/requestBodies/RestartPatch"
+    },
+    "responses": {
+     "200": {
+      "description": "The daemonset, now rolling out",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DaemonSet"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "415": {
+      "$ref": "#/components/responses/UnsupportedPatch"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/replicasets": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listReplicaSets",
+    "summary": "List replicasets in all namespaces",
+    "description": "List replicasets across all namespaces in a cluster (like `kubectl get replicasets -A`). Each deployment revision has a replicaset; the owning deployment is in `metadata.ownerReferences`.",
+    "tags": [
+     "replicasets"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "ReplicaSets",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplicaSetList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/replicasets": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedReplicaSets",
+    "summary": "List replicasets in a namespace",
+    "description": "List replicasets in one namespace (like `kubectl get replicasets -n <namespace>`), for example to see a deployment's rollout history: the revision is in the `deployment.kubernetes.io/revision` annotation.",
+    "tags": [
+     "replicasets"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "ReplicaSets",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplicaSetList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/apps/v1/namespaces/{namespace}/replicasets/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getReplicaSet",
+    "summary": "Get one replicaset",
+    "description": "Get one replicaset (like `kubectl get replicaset <name> -o yaml`): replica counts, containers and images, owning deployment and revision.",
+    "tags": [
+     "replicasets"
+    ],
+    "responses": {
+     "200": {
+      "description": "The replicaset",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplicaSet"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/batch/v1/jobs": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listJobs",
+    "summary": "List jobs in all namespaces",
+    "description": "List jobs across all namespaces in a cluster (like `kubectl get jobs -A`), with active, succeeded and failed pod counts, start and completion times and conditions (Complete, Failed). Jobs created by a cronjob have it in `metadata.ownerReferences`.",
+    "tags": [
+     "jobs"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Jobs",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/batch/v1/namespaces/{namespace}/jobs": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedJobs",
+    "summary": "List jobs in a namespace",
+    "description": "List jobs in one namespace (like `kubectl get jobs -n <namespace>`), with active, succeeded and failed pod counts, start and completion times and conditions. A job's pods have the label `job-name=<job name>`.",
+    "tags": [
+     "jobs"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Jobs",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/batch/v1/namespaces/{namespace}/jobs/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getJob",
+    "summary": "Get one job",
+    "description": "Get one job (like `kubectl get job <name> -o yaml`): active, succeeded and failed pod counts, start and completion times, and conditions with the failure reason. Its pods have the label `job-name=<name>`; read their logs with pods.getPodLog.",
+    "tags": [
+     "jobs"
+    ],
+    "responses": {
+     "200": {
+      "description": "The job",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/batch/v1/cronjobs": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listCronJobs",
+    "summary": "List cronjobs in all namespaces",
+    "description": "List cronjobs (scheduled jobs) across all namespaces in a cluster (like `kubectl get cronjobs -A`), with schedule, whether suspended, and last schedule and last successful times.",
+    "tags": [
+     "cronjobs"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CronJobs",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CronJobList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/batch/v1/namespaces/{namespace}/cronjobs": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedCronJobs",
+    "summary": "List cronjobs in a namespace",
+    "description": "List cronjobs (scheduled jobs) in one namespace (like `kubectl get cronjobs -n <namespace>`), with schedule, whether suspended, and last schedule and last successful times.",
+    "tags": [
+     "cronjobs"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CronJobs",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CronJobList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/batch/v1/namespaces/{namespace}/cronjobs/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getCronJob",
+    "summary": "Get one cronjob",
+    "description": "Get one cronjob (like `kubectl get cronjob <name> -o yaml`): schedule, time zone, suspend flag, concurrency policy, currently active jobs, last schedule and last successful times, and the job template. Its jobs list with jobs.listNamespacedJobs.",
+    "tags": [
+     "cronjobs"
+    ],
+    "responses": {
+     "200": {
+      "description": "The cronjob",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CronJob"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/services": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listServices",
+    "summary": "List services in all namespaces",
+    "description": "List services across all namespaces in a cluster (like `kubectl get services -A`), with type, cluster IP, ports, pod selector and load balancer address.",
+    "tags": [
+     "services"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Services",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServiceList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/services": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedServices",
+    "summary": "List services in a namespace",
+    "description": "List services in one namespace (like `kubectl get services -n <namespace>`), with type, cluster IP, ports, pod selector and load balancer address.",
+    "tags": [
+     "services"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Services",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServiceList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/services/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getService",
+    "summary": "Get one service",
+    "description": "Get one service (like `kubectl get service <name> -o yaml`): type, cluster IP, ports and target ports, the pod selector it routes to, and load balancer address. Pass `spec.selector` as labelSelector to pods.listNamespacedPods to find its backing pods.",
+    "tags": [
+     "services"
+    ],
+    "responses": {
+     "200": {
+      "description": "The service",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Service"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/networking.k8s.io/v1/ingresses": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listIngresses",
+    "summary": "List ingresses in all namespaces",
+    "description": "List ingresses across all namespaces in a cluster (like `kubectl get ingresses -A`): hostnames (domains), paths, the backend service for each, TLS hosts and load balancer address. Use it to find which service serves a domain.",
+    "tags": [
+     "ingresses"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Ingresses",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IngressList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/networking.k8s.io/v1/namespaces/{namespace}/ingresses": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedIngresses",
+    "summary": "List ingresses in a namespace",
+    "description": "List ingresses in one namespace (like `kubectl get ingresses -n <namespace>`): hostnames (domains), paths, backend services, TLS hosts and load balancer address.",
+    "tags": [
+     "ingresses"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Ingresses",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IngressList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/apis/networking.k8s.io/v1/namespaces/{namespace}/ingresses/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getIngress",
+    "summary": "Get one ingress",
+    "description": "Get one ingress (like `kubectl get ingress <name> -o yaml`): ingress class, hostnames, paths, backend services and ports, TLS hosts, load balancer address, and annotations (cert-manager, nginx settings).",
+    "tags": [
+     "ingresses"
+    ],
+    "responses": {
+     "200": {
+      "description": "The ingress",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ingress"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/configmaps": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listConfigMaps",
+    "summary": "List configmaps in all namespaces",
+    "description": "List configmaps (configuration data) across all namespaces in a cluster (like `kubectl get configmaps -A`), including their data. ConfigMaps can be large; pass `limit`.",
+    "tags": [
+     "configmaps"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "ConfigMaps",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfigMapList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/configmaps": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedConfigMaps",
+    "summary": "List configmaps in a namespace",
+    "description": "List configmaps (configuration data) in one namespace (like `kubectl get configmaps -n <namespace>`), including their data.",
+    "tags": [
+     "configmaps"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "ConfigMaps",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfigMapList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/configmaps/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getConfigMap",
+    "summary": "Get one configmap",
+    "description": "Get one configmap and its data (like `kubectl get configmap <name> -o yaml`).",
+    "tags": [
+     "configmaps"
+    ],
+    "responses": {
+     "200": {
+      "description": "The configmap",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfigMap"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/persistentvolumeclaims": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listPersistentVolumeClaims",
+    "summary": "List persistent volume claims (PVCs) in all namespaces",
+    "description": "List persistent volume claims (PVCs, disks/volumes requested by pods) across all namespaces in a cluster (like `kubectl get pvc -A`), with status (Bound, Pending), requested and actual size, storage class and bound volume.",
+    "tags": [
+     "storage"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Persistent volume claims",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolumeClaimList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/persistentvolumeclaims": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    }
+   ],
+   "get": {
+    "operationId": "listNamespacedPersistentVolumeClaims",
+    "summary": "List persistent volume claims (PVCs) in a namespace",
+    "description": "List persistent volume claims (PVCs, volumes) in one namespace (like `kubectl get pvc -n <namespace>`), with status, requested and actual size, storage class and bound volume.",
+    "tags": [
+     "storage"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Persistent volume claims",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolumeClaimList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/persistentvolumeclaims/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/namespace"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getPersistentVolumeClaim",
+    "summary": "Get one persistent volume claim (PVC)",
+    "description": "Get one persistent volume claim (like `kubectl get pvc <name> -o yaml`): status, requested and actual size, access modes, storage class and the bound persistent volume.",
+    "tags": [
+     "storage"
+    ],
+    "responses": {
+     "200": {
+      "description": "The persistent volume claim",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolumeClaim"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/persistentvolumes": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listPersistentVolumes",
+    "summary": "List persistent volumes (PVs)",
+    "description": "List persistent volumes (PVs, the actual disks) in a cluster (like `kubectl get pv`), with size, status, reclaim policy, storage class and the claim (namespace/name) each is bound to. Cluster-scoped; may be forbidden without cluster-level access.",
+    "tags": [
+     "storage"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Persistent volumes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolumeList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/persistentvolumes/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getPersistentVolume",
+    "summary": "Get one persistent volume (PV)",
+    "description": "Get one persistent volume (like `kubectl get pv <name> -o yaml`): size, status, reclaim policy, storage class, bound claim and the underlying disk (CSI driver and volume handle).",
+    "tags": [
+     "storage"
+    ],
+    "responses": {
+     "200": {
+      "description": "The persistent volume",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersistentVolume"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/nodes": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    }
+   ],
+   "get": {
+    "operationId": "listNodes",
+    "summary": "List nodes in a cluster",
+    "description": "List the nodes (servers/VMs) in a cluster (like `kubectl get nodes`): Ready and pressure conditions, whether schedulable, taints, kubelet version, OS, IP addresses, and CPU/memory capacity and allocatable. Find a node's pods with pods.listPods and fieldSelector `spec.nodeName=<node>`. May be forbidden without cluster-level access.",
+    "tags": [
+     "nodes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/labelSelector"
+     },
+     {
+      "$ref": "#/components/parameters/fieldSelector"
+     },
+     {
+      "$ref": "#/components/parameters/limit"
+     },
+     {
+      "$ref": "#/components/parameters/continue"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Nodes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NodeList"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/k8s/clusters/{clusterId}/api/v1/nodes/{name}": {
+   "parameters": [
+    {
+     "$ref": "#/components/parameters/clusterId"
+    },
+    {
+     "$ref": "#/components/parameters/name"
+    }
+   ],
+   "get": {
+    "operationId": "getNode",
+    "summary": "Get one node",
+    "description": "Get one node (like `kubectl get node <name> -o yaml`): conditions (Ready, MemoryPressure, DiskPressure, PIDPressure), taints, whether cordoned (unschedulable), kubelet version, OS, addresses, and CPU/memory capacity and allocatable.",
+    "tags": [
+     "nodes"
+    ],
+    "responses": {
+     "200": {
+      "description": "The node",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Node"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "rancher": {
+    "type": "oauth2",
+    "description": "Sign in with your Rancher account (GitHub). Uses Rancher's OIDC provider and the `executor` OIDC client; see services/rancher2.md in brandnewbox/devops.",
+    "flows": {
+     "authorizationCode": {
+      "authorizationUrl": "https://rancher2.brandnewops.com/oidc/authorize",
+      "tokenUrl": "https://rancher2.brandnewops.com/oidc/token",
+      "scopes": {
+       "openid": "Identify you to Rancher",
+       "profile": "Read your Rancher name",
+       "offline_access": "Stay signed in by refreshing the token"
+      }
+     }
+    }
+   }
+  },
+  "parameters": {
+   "clusterId": {
+    "name": "clusterId",
+    "in": "path",
+    "required": true,
+    "description": "Rancher cluster ID from clusters.listClusters, e.g. `c-2tlm8` (not the display name)",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "namespace": {
+    "name": "namespace",
+    "in": "path",
+    "required": true,
+    "description": "Namespace name",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "name": {
+    "name": "name",
+    "in": "path",
+    "required": true,
+    "description": "Object name",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "group": {
+    "name": "group",
+    "in": "path",
+    "required": true,
+    "description": "API group from discovery.listApiGroups, e.g. `apps`, `batch`, `networking.k8s.io`, `cert-manager.io`. Core resources (pods, services, ...) have no group and are not reachable here.",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "version": {
+    "name": "version",
+    "in": "path",
+    "required": true,
+    "description": "API version within the group, e.g. `v1` (use the group's preferredVersion)",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "resource": {
+    "name": "resource",
+    "in": "path",
+    "required": true,
+    "description": "Plural lowercase resource name from discovery.listApiResources, e.g. `certificates`, `horizontalpodautoscalers`, `networkpolicies`",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "coreResource": {
+    "name": "resource",
+    "in": "path",
+    "required": true,
+    "description": "Plural lowercase core `v1` resource name, e.g. `configmaps`, `services`, `persistentvolumeclaims`, `serviceaccounts`. Not `secrets`.",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "labelSelector": {
+    "name": "labelSelector",
+    "in": "query",
+    "description": "Kubernetes label selector, e.g. `app=web`, `app.kubernetes.io/name=web,tier!=cache`, `env in (prod,staging)`",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "fieldSelector": {
+    "name": "fieldSelector",
+    "in": "query",
+    "description": "Kubernetes field selector, e.g. `metadata.name=web`, `metadata.namespace=production`, `status.phase!=Running` (pods), `involvedObject.name=web-123,type=Warning` (events). Comma means AND.",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "limit": {
+    "name": "limit",
+    "in": "query",
+    "description": "Maximum number of items to return. Kubernetes has no default, so always pass one (e.g. 100) and follow `metadata.continue` for more.",
+    "schema": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "continue": {
+    "name": "continue",
+    "in": "query",
+    "description": "Pagination token: pass `metadata.continue` from the previous page (with the same selectors and limit) to get the next page. The token expires after a few minutes; on 410 Gone, start over.",
+    "schema": {
+     "type": "string"
+    }
+   },
+   "dryRun": {
+    "name": "dryRun",
+    "in": "query",
+    "description": "Set to `All` to have Kubernetes validate the change and return the result without saving it",
+    "schema": {
+     "type": "string",
+     "enum": [
+      "All"
+     ]
+    }
+   }
+  },
+  "requestBodies": {
+   "Patch": {
+    "required": true,
+    "description": "The patch as a JSON string (use JSON.stringify). An object is sent as application/json, which Kubernetes rejects for PATCH.",
+    "content": {
+     "application/merge-patch+json": {
+      "schema": {
+       "type": "string",
+       "description": "JSON merge patch (RFC 7386) as a string: fields to set; `null` removes a field; lists are replaced whole",
+       "example": "{\"spec\":{\"suspend\":true}}"
+      }
+     },
+     "application/strategic-merge-patch+json": {
+      "schema": {
+       "type": "string",
+       "description": "Kubernetes strategic merge patch as a string; like a merge patch, but lists such as containers merge by name. Built-in types only (not CRDs).",
+       "example": "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"web\",\"image\":\"nginx:1.27\"}]}}}}"
+      }
+     },
+     "application/json-patch+json": {
+      "schema": {
+       "type": "string",
+       "description": "JSON patch (RFC 6902) as a string containing an array of operations",
+       "example": "[{\"op\":\"replace\",\"path\":\"/spec/replicas\",\"value\":2}]"
+      }
+     }
+    }
+   },
+   "ScalePatch": {
+    "required": true,
+    "description": "The new replica count as a JSON merge patch string",
+    "content": {
+     "application/merge-patch+json": {
+      "schema": {
+       "type": "string",
+       "description": "JSON string, e.g. JSON.stringify({spec: {replicas: 3}})",
+       "example": "{\"spec\":{\"replicas\":3}}"
+      }
+     }
+    }
+   },
+   "RestartPatch": {
+    "required": true,
+    "description": "Strategic merge patch string that sets the restartedAt annotation on the pod template to the current time",
+    "content": {
+     "application/strategic-merge-patch+json": {
+      "schema": {
+       "type": "string",
+       "description": "JSON string, e.g. JSON.stringify({spec: {template: {metadata: {annotations: {\"kubectl.kubernetes.io/restartedAt\": new Date().toISOString()}}}}})",
+       "example": "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"kubectl.kubernetes.io/restartedAt\":\"2026-10-06T12:00:00Z\"}}}}}"
+      }
+     }
+    }
+   }
+  },
+  "responses": {
+   "Unauthorized": {
+    "description": "Not signed in, or the Rancher session has expired; reconnect"
+   },
+   "Forbidden": {
+    "description": "Your Rancher permissions don't allow this",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Status"
+      }
+     }
+    }
+   },
+   "NotFound": {
+    "description": "The cluster, namespace, object or resource type doesn't exist",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Status"
+      }
+     }
+    }
+   },
+   "Conflict": {
+    "description": "The object already exists, or changed since you read it",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Status"
+      }
+     }
+    }
+   },
+   "Invalid": {
+    "description": "Kubernetes rejected the object or patch as invalid; see `message`",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Status"
+      }
+     }
+    }
+   },
+   "UnsupportedPatch": {
+    "description": "The patch was sent with a media type Kubernetes doesn't accept, e.g. `body` was an object instead of a JSON string, or a strategic merge patch was used on a CRD",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Status"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "ClusterCollection": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Cluster"
+      }
+     }
+    }
+   },
+   "Cluster": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Cluster ID to use as clusterId"
+     },
+     "metadata": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "labels": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "state": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "description": "e.g. active, unavailable, provisioning"
+         },
+         "error": {
+          "type": "boolean"
+         },
+         "transitioning": {
+          "type": "boolean"
+         },
+         "message": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "displayName": {
+        "type": "string",
+        "description": "Human-readable cluster name"
+       },
+       "description": {
+        "type": "string"
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "connected": {
+        "type": "boolean",
+        "description": "Whether Rancher's agent in the cluster is connected"
+       },
+       "driver": {
+        "type": "string",
+        "description": "How the cluster is managed, e.g. imported, k3s"
+       },
+       "nodeCount": {
+        "type": "integer"
+       },
+       "version": {
+        "type": "object",
+        "properties": {
+         "gitVersion": {
+          "type": "string",
+          "description": "Kubernetes version, e.g. v1.34.10"
+         }
+        }
+       },
+       "conditions": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Condition"
+        }
+       },
+       "capacity": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "allocatable": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "requested": {
+        "type": "object",
+        "description": "CPU, memory and pods requested by workloads",
+        "additionalProperties": true
+       }
+      }
+     }
+    }
+   },
+   "StringMap": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "string"
+    }
+   },
+   "ObjectMeta": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "labels": {
+      "$ref": "#/components/schemas/StringMap"
+     },
+     "annotations": {
+      "$ref": "#/components/schemas/StringMap"
+     },
+     "creationTimestamp": {
+      "type": "string"
+     },
+     "deletionTimestamp": {
+      "type": "string",
+      "description": "Set when the object is being deleted"
+     },
+     "generation": {
+      "type": "integer"
+     },
+     "resourceVersion": {
+      "type": "string"
+     },
+     "uid": {
+      "type": "string"
+     },
+     "ownerReferences": {
+      "type": "array",
+      "description": "The controller that owns this object, e.g. a pod's ReplicaSet",
+      "items": {
+       "type": "object",
+       "properties": {
+        "apiVersion": {
+         "type": "string"
+        },
+        "kind": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "controller": {
+         "type": "boolean"
+        }
+       }
+      }
+     }
+    }
+   },
+   "ListMeta": {
+    "type": "object",
+    "properties": {
+     "continue": {
+      "type": "string",
+      "description": "Non-empty when more items exist beyond `limit`; pass it as `continue`"
+     },
+     "remainingItemCount": {
+      "type": "integer",
+      "description": "Approximate number of items after this page"
+     },
+     "resourceVersion": {
+      "type": "string"
+     }
+    }
+   },
+   "Condition": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "description": "True, False or Unknown"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "lastTransitionTime": {
+      "type": "string"
+     }
+    }
+   },
+   "LabelSelector": {
+    "type": "object",
+    "properties": {
+     "matchLabels": {
+      "$ref": "#/components/schemas/StringMap"
+     }
+    }
+   },
+   "Container": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "image": {
+      "type": "string"
+     },
+     "command": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "args": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "ports": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "containerPort": {
+         "type": "integer"
+        },
+        "protocol": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "resources": {
+      "type": "object",
+      "properties": {
+       "requests": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "limits": {
+        "$ref": "#/components/schemas/StringMap"
+       }
+      }
+     }
+    }
+   },
+   "ContainerState": {
+    "type": "object",
+    "description": "Exactly one of waiting, running or terminated is set",
+    "properties": {
+     "waiting": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "type": "string",
+        "description": "e.g. CrashLoopBackOff, ImagePullBackOff, ContainerCreating"
+       },
+       "message": {
+        "type": "string"
+       }
+      }
+     },
+     "running": {
+      "type": "object",
+      "properties": {
+       "startedAt": {
+        "type": "string"
+       }
+      }
+     },
+     "terminated": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "type": "string",
+        "description": "e.g. Error, OOMKilled, Completed"
+       },
+       "exitCode": {
+        "type": "integer"
+       },
+       "message": {
+        "type": "string"
+       },
+       "startedAt": {
+        "type": "string"
+       },
+       "finishedAt": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "ContainerStatus": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "image": {
+      "type": "string"
+     },
+     "ready": {
+      "type": "boolean"
+     },
+     "started": {
+      "type": "boolean"
+     },
+     "restartCount": {
+      "type": "integer"
+     },
+     "state": {
+      "$ref": "#/components/schemas/ContainerState"
+     },
+     "lastState": {
+      "$ref": "#/components/schemas/ContainerState"
+     }
+    }
+   },
+   "PodTemplate": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "type": "object",
+      "properties": {
+       "labels": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "annotations": {
+        "$ref": "#/components/schemas/StringMap"
+       }
+      }
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "containers": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Container"
+        }
+       },
+       "initContainers": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Container"
+        }
+       },
+       "nodeSelector": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "serviceAccountName": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "LoadBalancerStatus": {
+    "type": "object",
+    "properties": {
+     "ingress": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "ip": {
+         "type": "string"
+        },
+        "hostname": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "Status": {
+    "type": "object",
+    "description": "Kubernetes error status",
+    "properties": {
+     "message": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "description": "e.g. NotFound, Forbidden, Invalid, Conflict, AlreadyExists"
+     },
+     "code": {
+      "type": "integer"
+     }
+    }
+   },
+   "KubernetesObject": {
+    "type": "object",
+    "description": "Any Kubernetes object",
+    "additionalProperties": true,
+    "properties": {
+     "apiVersion": {
+      "type": "string",
+      "description": "e.g. v1, apps/v1, cert-manager.io/v1"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "additionalProperties": true
+     },
+     "status": {
+      "type": "object",
+      "additionalProperties": true
+     }
+    }
+   },
+   "KubernetesList": {
+    "type": "object",
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/KubernetesObject"
+      }
+     }
+    }
+   },
+   "APIGroupList": {
+    "type": "object",
+    "properties": {
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Group name to use as `group`"
+        },
+        "preferredVersion": {
+         "$ref": "#/components/schemas/GroupVersion"
+        },
+        "versions": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/GroupVersion"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "GroupVersion": {
+    "type": "object",
+    "properties": {
+     "groupVersion": {
+      "type": "string",
+      "description": "e.g. cert-manager.io/v1"
+     },
+     "version": {
+      "type": "string",
+      "description": "Version to use as `version`, e.g. v1"
+     }
+    }
+   },
+   "APIResourceList": {
+    "type": "object",
+    "properties": {
+     "groupVersion": {
+      "type": "string"
+     },
+     "resources": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Plural name to use as `resource`; names with `/` are subresources"
+        },
+        "kind": {
+         "type": "string"
+        },
+        "namespaced": {
+         "type": "boolean"
+        },
+        "verbs": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "shortNames": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "NamespaceList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Namespace"
+      }
+     }
+    }
+   },
+   "Namespace": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "phase": {
+        "type": "string",
+        "description": "Active or Terminating"
+       }
+      }
+     }
+    }
+   },
+   "PodList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Pod"
+      }
+     }
+    }
+   },
+   "Pod": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "nodeName": {
+        "type": "string"
+       },
+       "containers": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Container"
+        }
+       },
+       "initContainers": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Container"
+        }
+       },
+       "serviceAccountName": {
+        "type": "string"
+       },
+       "restartPolicy": {
+        "type": "string"
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "phase": {
+        "type": "string",
+        "description": "Pending, Running, Succeeded, Failed or Unknown"
+       },
+       "reason": {
+        "type": "string",
+        "description": "e.g. Evicted"
+       },
+       "message": {
+        "type": "string"
+       },
+       "podIP": {
+        "type": "string"
+       },
+       "hostIP": {
+        "type": "string"
+       },
+       "startTime": {
+        "type": "string"
+       },
+       "qosClass": {
+        "type": "string"
+       },
+       "conditions": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Condition"
+        }
+       },
+       "containerStatuses": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/ContainerStatus"
+        }
+       },
+       "initContainerStatuses": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/ContainerStatus"
+        }
+       }
+      }
+     }
+    }
+   },
+   "EventList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Event"
+      }
+     }
+    }
+   },
+   "Event": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "type": {
+      "type": "string",
+      "description": "Normal or Warning"
+     },
+     "reason": {
+      "type": "string",
+      "description": "e.g. BackOff, FailedScheduling, Unhealthy, OOMKilling, Pulled, Killing"
+     },
+     "message": {
+      "type": "string"
+     },
+     "count": {
+      "type": "integer",
+      "description": "How many times this event has occurred"
+     },
+     "firstTimestamp": {
+      "type": "string"
+     },
+     "lastTimestamp": {
+      "type": "string"
+     },
+     "eventTime": {
+      "type": "string",
+      "description": "Set instead of firstTimestamp/lastTimestamp by some components"
+     },
+     "involvedObject": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "namespace": {
+        "type": "string"
+       }
+      }
+     },
+     "source": {
+      "type": "object",
+      "properties": {
+       "component": {
+        "type": "string"
+       },
+       "host": {
+        "type": "string"
+       }
+      }
+     },
+     "reportingComponent": {
+      "type": "string"
+     }
+    }
+   },
+   "DeploymentList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Deployment"
+      }
+     }
+    }
+   },
+   "Deployment": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "replicas": {
+        "type": "integer",
+        "description": "Desired number of pods"
+       },
+       "paused": {
+        "type": "boolean"
+       },
+       "selector": {
+        "$ref": "#/components/schemas/LabelSelector"
+       },
+       "template": {
+        "$ref": "#/components/schemas/PodTemplate"
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "observedGeneration": {
+        "type": "integer"
+       },
+       "replicas": {
+        "type": "integer"
+       },
+       "readyReplicas": {
+        "type": "integer"
+       },
+       "updatedReplicas": {
+        "type": "integer"
+       },
+       "availableReplicas": {
+        "type": "integer"
+       },
+       "unavailableReplicas": {
+        "type": "integer"
+       },
+       "conditions": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Condition"
+        }
+       }
+      }
+     }
+    }
+   },
+   "StatefulSetList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StatefulSet"
+      }
+     }
+    }
+   },
+   "StatefulSet": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "replicas": {
+        "type": "integer"
+       },
+       "serviceName": {
+        "type": "string"
+       },
+       "selector": {
+        "$ref": "#/components/schemas/LabelSelector"
+       },
+       "template": {
+        "$ref": "#/components/schemas/PodTemplate"
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "observedGeneration": {
+        "type": "integer"
+       },
+       "replicas": {
+        "type": "integer"
+       },
+       "readyReplicas": {
+        "type": "integer"
+       },
+       "currentReplicas": {
+        "type": "integer"
+       },
+       "updatedReplicas": {
+        "type": "integer"
+       },
+       "availableReplicas": {
+        "type": "integer"
+       },
+       "currentRevision": {
+        "type": "string"
+       },
+       "updateRevision": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "DaemonSetList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DaemonSet"
+      }
+     }
+    }
+   },
+   "DaemonSet": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "selector": {
+        "$ref": "#/components/schemas/LabelSelector"
+       },
+       "template": {
+        "$ref": "#/components/schemas/PodTemplate"
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "observedGeneration": {
+        "type": "integer"
+       },
+       "desiredNumberScheduled": {
+        "type": "integer"
+       },
+       "currentNumberScheduled": {
+        "type": "integer"
+       },
+       "updatedNumberScheduled": {
+        "type": "integer"
+       },
+       "numberReady": {
+        "type": "integer"
+       },
+       "numberAvailable": {
+        "type": "integer"
+       },
+       "numberUnavailable": {
+        "type": "integer"
+       },
+       "numberMisscheduled": {
+        "type": "integer"
+       }
+      }
+     }
+    }
+   },
+   "ReplicaSetList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ReplicaSet"
+      }
+     }
+    }
+   },
+   "ReplicaSet": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "replicas": {
+        "type": "integer"
+       },
+       "selector": {
+        "$ref": "#/components/schemas/LabelSelector"
+       },
+       "template": {
+        "$ref": "#/components/schemas/PodTemplate"
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "replicas": {
+        "type": "integer"
+       },
+       "readyReplicas": {
+        "type": "integer"
+       },
+       "availableReplicas": {
+        "type": "integer"
+       }
+      }
+     }
+    }
+   },
+   "JobList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Job"
+      }
+     }
+    }
+   },
+   "Job": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "completions": {
+        "type": "integer"
+       },
+       "parallelism": {
+        "type": "integer"
+       },
+       "backoffLimit": {
+        "type": "integer"
+       },
+       "activeDeadlineSeconds": {
+        "type": "integer"
+       },
+       "suspend": {
+        "type": "boolean"
+       },
+       "template": {
+        "$ref": "#/components/schemas/PodTemplate"
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "active": {
+        "type": "integer"
+       },
+       "succeeded": {
+        "type": "integer"
+       },
+       "failed": {
+        "type": "integer"
+       },
+       "startTime": {
+        "type": "string"
+       },
+       "completionTime": {
+        "type": "string"
+       },
+       "conditions": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Condition"
+        }
+       }
+      }
+     }
+    }
+   },
+   "CronJobList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/CronJob"
+      }
+     }
+    }
+   },
+   "CronJob": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "schedule": {
+        "type": "string",
+        "description": "Cron schedule, e.g. \"0 3 * * *\""
+       },
+       "timeZone": {
+        "type": "string"
+       },
+       "suspend": {
+        "type": "boolean"
+       },
+       "concurrencyPolicy": {
+        "type": "string"
+       },
+       "jobTemplate": {
+        "type": "object",
+        "properties": {
+         "spec": {
+          "type": "object",
+          "additionalProperties": true
+         }
+        }
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "lastScheduleTime": {
+        "type": "string"
+       },
+       "lastSuccessfulTime": {
+        "type": "string"
+       },
+       "active": {
+        "type": "array",
+        "description": "Jobs currently running",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "namespace": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "ServiceList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Service"
+      }
+     }
+    }
+   },
+   "Service": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "description": "ClusterIP, NodePort, LoadBalancer or ExternalName"
+       },
+       "clusterIP": {
+        "type": "string"
+       },
+       "externalName": {
+        "type": "string"
+       },
+       "selector": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "ports": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "protocol": {
+           "type": "string"
+          },
+          "port": {
+           "type": "integer"
+          },
+          "targetPort": {
+           "description": "Container port number or name",
+           "oneOf": [
+            {
+             "type": "integer"
+            },
+            {
+             "type": "string"
+            }
+           ]
+          },
+          "nodePort": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "loadBalancer": {
+        "$ref": "#/components/schemas/LoadBalancerStatus"
+       }
+      }
+     }
+    }
+   },
+   "IngressList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Ingress"
+      }
+     }
+    }
+   },
+   "Ingress": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "ingressClassName": {
+        "type": "string"
+       },
+       "rules": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "host": {
+           "type": "string"
+          },
+          "http": {
+           "type": "object",
+           "properties": {
+            "paths": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "path": {
+                "type": "string"
+               },
+               "pathType": {
+                "type": "string"
+               },
+               "backend": {
+                "type": "object",
+                "properties": {
+                 "service": {
+                  "type": "object",
+                  "properties": {
+                   "name": {
+                    "type": "string"
+                   },
+                   "port": {
+                    "type": "object",
+                    "properties": {
+                     "number": {
+                      "type": "integer"
+                     },
+                     "name": {
+                      "type": "string"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "tls": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "hosts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "secretName": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "loadBalancer": {
+        "$ref": "#/components/schemas/LoadBalancerStatus"
+       }
+      }
+     }
+    }
+   },
+   "ConfigMapList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ConfigMap"
+      }
+     }
+    }
+   },
+   "ConfigMap": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "data": {
+      "$ref": "#/components/schemas/StringMap"
+     }
+    }
+   },
+   "PersistentVolumeClaimList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PersistentVolumeClaim"
+      }
+     }
+    }
+   },
+   "PersistentVolumeClaim": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "accessModes": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "storageClassName": {
+        "type": "string"
+       },
+       "volumeName": {
+        "type": "string",
+        "description": "The bound persistent volume"
+       },
+       "resources": {
+        "type": "object",
+        "properties": {
+         "requests": {
+          "$ref": "#/components/schemas/StringMap"
+         }
+        }
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "phase": {
+        "type": "string",
+        "description": "Pending, Bound or Lost"
+       },
+       "capacity": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "conditions": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Condition"
+        }
+       }
+      }
+     }
+    }
+   },
+   "PersistentVolumeList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PersistentVolume"
+      }
+     }
+    }
+   },
+   "PersistentVolume": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "capacity": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "accessModes": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "persistentVolumeReclaimPolicy": {
+        "type": "string"
+       },
+       "storageClassName": {
+        "type": "string"
+       },
+       "claimRef": {
+        "type": "object",
+        "properties": {
+         "namespace": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         }
+        }
+       },
+       "csi": {
+        "type": "object",
+        "properties": {
+         "driver": {
+          "type": "string"
+         },
+         "volumeHandle": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "phase": {
+        "type": "string",
+        "description": "Available, Bound, Released or Failed"
+       }
+      }
+     }
+    }
+   },
+   "NodeList": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ListMeta"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Node"
+      }
+     }
+    }
+   },
+   "Node": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "unschedulable": {
+        "type": "boolean",
+        "description": "True when the node is cordoned"
+       },
+       "providerID": {
+        "type": "string"
+       },
+       "taints": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "type": "string"
+          },
+          "value": {
+           "type": "string"
+          },
+          "effect": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "conditions": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Condition"
+        }
+       },
+       "addresses": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "address": {
+           "type": "string"
+          }
+         }
+        }
+       },
+       "capacity": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "allocatable": {
+        "$ref": "#/components/schemas/StringMap"
+       },
+       "nodeInfo": {
+        "type": "object",
+        "properties": {
+         "kubeletVersion": {
+          "type": "string"
+         },
+         "osImage": {
+          "type": "string"
+         },
+         "containerRuntimeVersion": {
+          "type": "string"
+         },
+         "architecture": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "Scale": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "$ref": "#/components/schemas/ObjectMeta"
+     },
+     "spec": {
+      "type": "object",
+      "properties": {
+       "replicas": {
+        "type": "integer"
+       }
+      }
+     },
+     "status": {
+      "type": "object",
+      "properties": {
+       "replicas": {
+        "type": "integer"
+       },
+       "selector": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}
