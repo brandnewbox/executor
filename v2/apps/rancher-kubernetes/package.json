@@ -1,0 +1,12 @@
+{
+  "name": "@brandnewbox/rancher-kubernetes",
+  "description": "Kubernetes clusters you can see in Rancher (rancher2.brandnewops.com), like kubectl through Rancher.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Rancher Kubernetes"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.151"
+  }
+}

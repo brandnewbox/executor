@@ -6,6 +6,7 @@ import { FakeRancher, MAX_TTL_MS } from "./fake-rancher";
 
 const PUBLIC_URL = "https://executor.example.com/rancher-auth";
 const EXECUTOR_CALLBACK = "https://executor.example.com/api/oauth/callback";
+const EXECUTOR_V2_CALLBACK = "https://executor-v2.example.com/api/oauth/callback";
 const VERIFIER = "executor-pkce-verifier-0123456789abcdefghijklmnop";
 const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
 const DAY_SECONDS = 24 * 60 * 60;
@@ -23,7 +24,7 @@ beforeEach(() => {
       RANCHER_CLIENT_SECRET: "rancher-secret",
       EXECUTOR_CLIENT_ID: "executor",
       EXECUTOR_CLIENT_SECRET: "executor-secret",
-      EXECUTOR_REDIRECT_URI: EXECUTOR_CALLBACK,
+      EXECUTOR_REDIRECT_URI: `${EXECUTOR_CALLBACK}, ${EXECUTOR_V2_CALLBACK}`,
       SEALING_KEY: Buffer.alloc(32, 7).toString("base64"),
     }),
   );
@@ -56,8 +57,8 @@ function tokenRequest(form: Record<string, string>) {
 }
 
 /** Runs the browser part of sign-in and returns the code Executor receives. */
-async function signInCode(userId: string): Promise<string> {
-  const toRancher = (await handle(new Request(authorizeUrl()))).headers.get("location")!;
+async function signInCode(userId: string, redirectUri = EXECUTOR_CALLBACK): Promise<string> {
+  const toRancher = (await handle(new Request(authorizeUrl({ redirect_uri: redirectUri })))).headers.get("location")!;
   const rancherState = new URL(toRancher).searchParams.get("state")!;
   const code = rancher.approve(toRancher, userId);
   const toExecutor = (await handle(new Request(`${PUBLIC_URL}/callback?code=${code}&state=${rancherState}`))).headers.get("location")!;
@@ -139,6 +140,21 @@ describe("sign-in", () => {
     const res = await handle(new Request(authorizeUrl({ redirect_uri: "https://evil.example.com/callback" })));
     expect(res.status).toBe(400);
     expect(res.headers.get("location")).toBeNull();
+  });
+
+  test("sends each Executor back to its own callback, and its code only redeems there", async () => {
+    const toRancher = (await handle(new Request(authorizeUrl({ redirect_uri: EXECUTOR_V2_CALLBACK })))).headers.get("location")!;
+    const rancherState = new URL(toRancher).searchParams.get("state")!;
+    const rancherCode = rancher.approve(toRancher, "u-alice");
+    const toExecutor = new URL(
+      (await handle(new Request(`${PUBLIC_URL}/callback?code=${rancherCode}&state=${rancherState}`))).headers.get("location")!,
+    );
+    expect(toExecutor.origin + toExecutor.pathname).toBe(EXECUTOR_V2_CALLBACK);
+
+    const code = toExecutor.searchParams.get("code")!;
+    const form = { grant_type: "authorization_code", code, code_verifier: VERIFIER };
+    expect((await (await tokenRequest({ ...form, redirect_uri: EXECUTOR_CALLBACK })).json()).error).toBe("invalid_grant");
+    expect((await tokenRequest({ ...form, redirect_uri: EXECUTOR_V2_CALLBACK })).status).toBe(200);
   });
 
   test("requires PKCE from Executor", async () => {
