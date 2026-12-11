@@ -4,7 +4,8 @@ import { log, renewGrant, startGrant, type Grant, type IssuedGrant } from "./gra
 import { Rancher, RancherError } from "./rancher";
 import { seal, unseal } from "./seal";
 
-// An OAuth 2.0 authorization server for one client, Executor. Sign-in is
+// An OAuth 2.0 authorization server for one client, Executor (v1 and v2 share it,
+// each with its own callback in EXECUTOR_REDIRECT_URI). Sign-in is
 // delegated to Rancher's OIDC provider; the tokens it hands Executor are
 // Rancher API tokens that outlive the Rancher login session.
 
@@ -12,8 +13,9 @@ const AUTHORIZE_TTL_MS = 10 * 60 * 1000;
 const CODE_TTL_MS = 60 * 1000;
 
 interface AuthorizeState {
-  /** Executor's state, PKCE challenge and our own PKCE verifier for Rancher. */
+  /** Executor's state and callback, PKCE challenge and our own PKCE verifier for Rancher. */
   state: string;
+  redirectUri: string;
   challenge: string;
   verifier: string;
 }
@@ -22,6 +24,7 @@ interface Code {
   id: string;
   jwt: string;
   challenge: string;
+  redirectUri: string;
 }
 
 export function createHandler(config: Config) {
@@ -34,15 +37,16 @@ export function createHandler(config: Config) {
   async function authorize(url: URL): Promise<Response> {
     const params = url.searchParams;
     if (params.get("client_id") !== config.executorClientId) return text(400, "Unknown client_id.");
-    if (params.get("redirect_uri") !== config.executorRedirectUri) return text(400, "Unregistered redirect_uri.");
+    const redirectUri = params.get("redirect_uri") ?? "";
+    if (!config.executorRedirectUris.includes(redirectUri)) return text(400, "Unregistered redirect_uri.");
 
     const state = params.get("state") ?? "";
     const challenge = params.get("code_challenge");
     if (params.get("response_type") !== "code") {
-      return redirectToExecutor({ error: "unsupported_response_type", state });
+      return redirectToExecutor(redirectUri, { error: "unsupported_response_type", state });
     }
     if (!challenge || params.get("code_challenge_method") !== "S256") {
-      return redirectToExecutor({ error: "invalid_request", error_description: "PKCE with S256 is required", state });
+      return redirectToExecutor(redirectUri, { error: "invalid_request", error_description: "PKCE with S256 is required", state });
     }
 
     const verifier = randomBytes(32).toString("base64url");
@@ -52,7 +56,7 @@ export function createHandler(config: Config) {
       client_id: config.rancherClientId,
       redirect_uri: callbackUrl,
       scope: "openid profile",
-      state: seal(config.sealingKey, "authorize", { state, challenge, verifier } satisfies AuthorizeState, AUTHORIZE_TTL_MS),
+      state: seal(config.sealingKey, "authorize", { state, redirectUri, challenge, verifier } satisfies AuthorizeState, AUTHORIZE_TTL_MS),
       code_challenge: s256(verifier),
       code_challenge_method: "S256",
     }).toString();
@@ -63,11 +67,13 @@ export function createHandler(config: Config) {
     const params = url.searchParams;
     const pending = unseal<AuthorizeState>(config.sealingKey, "authorize", params.get("state"));
     if (!pending) return text(400, "This sign-in has expired. Start again from Executor.");
+    // Sign-ins started before callbacks were sealed in belong to the first (v1) callback.
+    pending.redirectUri ??= config.executorRedirectUris[0];
 
     const code = params.get("code");
     if (!code) {
       log("rancher sign-in failed", { error: params.get("error") });
-      return redirectToExecutor({ error: "access_denied", state: pending.state });
+      return redirectToExecutor(pending.redirectUri, { error: "access_denied", state: pending.state });
     }
 
     let jwt: string;
@@ -81,16 +87,16 @@ export function createHandler(config: Config) {
       });
     } catch (error) {
       log("rancher code exchange failed", { error: (error as Error).message });
-      return redirectToExecutor({ error: "server_error", state: pending.state });
+      return redirectToExecutor(pending.redirectUri, { error: "server_error", state: pending.state });
     }
 
     const ourCode = seal(
       config.sealingKey,
       "code",
-      { id: randomBytes(16).toString("hex"), jwt, challenge: pending.challenge } satisfies Code,
+      { id: randomBytes(16).toString("hex"), jwt, challenge: pending.challenge, redirectUri: pending.redirectUri } satisfies Code,
       CODE_TTL_MS,
     );
-    return redirectToExecutor({ code: ourCode, state: pending.state });
+    return redirectToExecutor(pending.redirectUri, { code: ourCode, state: pending.state });
   }
 
   async function token(req: Request): Promise<Response> {
@@ -118,7 +124,8 @@ export function createHandler(config: Config) {
   async function redeemCode(form: URLSearchParams): Promise<Response> {
     const code = unseal<Code>(config.sealingKey, "code", form.get("code"));
     if (!code || redeemedCodes.has(code.id)) return oauthError(400, "invalid_grant");
-    if (form.get("redirect_uri") !== config.executorRedirectUri) return oauthError(400, "invalid_grant");
+    // The code is only good at the callback it was issued to (RFC 6749 4.1.3).
+    if (form.get("redirect_uri") !== (code.redirectUri ?? config.executorRedirectUris[0])) return oauthError(400, "invalid_grant");
     if (s256(form.get("code_verifier") ?? "") !== code.challenge) return oauthError(400, "invalid_grant");
 
     forgetExpiredCodes();
@@ -174,8 +181,8 @@ export function createHandler(config: Config) {
     return id === config.executorClientId && secret !== null && safeEqual(secret, config.executorClientSecret);
   }
 
-  function redirectToExecutor(params: Record<string, string>): Response {
-    const url = new URL(config.executorRedirectUri);
+  function redirectToExecutor(redirectUri: string, params: Record<string, string>): Response {
+    const url = new URL(redirectUri);
     for (const [key, value] of Object.entries(params)) if (value) url.searchParams.set(key, value);
     return Response.redirect(url.toString(), 302);
   }

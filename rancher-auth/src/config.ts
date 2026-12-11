@@ -6,7 +6,8 @@ export interface Config {
   rancherClientSecret: string;
   executorClientId: string;
   executorClientSecret: string;
-  executorRedirectUri: string;
+  /** Executor callbacks the proxy may send codes to (v1 and v2 run side by side). */
+  executorRedirectUris: string[];
   /** AES-256-GCM key for state, codes and refresh tokens. Changing it disconnects everyone. */
   sealingKey: Buffer;
   accessTokenTtlMs: number;
@@ -34,7 +35,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     rancherClientSecret: required("RANCHER_CLIENT_SECRET"),
     executorClientId: required("EXECUTOR_CLIENT_ID"),
     executorClientSecret: required("EXECUTOR_CLIENT_SECRET"),
-    executorRedirectUri: required("EXECUTOR_REDIRECT_URI"),
+    executorRedirectUris: required("EXECUTOR_REDIRECT_URI")
+      .split(",")
+      .map((uri) => uri.trim())
+      .filter(Boolean),
     sealingKey,
     accessTokenTtlMs: Number(env.ACCESS_TOKEN_TTL_HOURS ?? 24) * HOUR,
     refreshCredentialTtlMs: Number(env.REFRESH_TOKEN_TTL_DAYS ?? 90) * DAY,
