@@ -17,6 +17,8 @@ const rancher = defineProvider({
     oauth: oauth2({
       authorizationUrl: `${RANCHER_AUTH}/authorize`,
       tokenUrl: `${RANCHER_AUTH}/token`,
+      // rancher-auth's RFC 8414 issuer, so v2 pairs this app with the registered "executor" client.
+      issuer: RANCHER_AUTH,
       tokenEndpointAuthMethod: "client_secret_post",
       scopes: ["openid", "profile", "offline_access"],
     }),
