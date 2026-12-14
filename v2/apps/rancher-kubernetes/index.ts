@@ -10,7 +10,7 @@ import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";
 import spec from "./spec.json" with { type: "json" };
 
-const RANCHER_AUTH = "https://executor.brandnewops.com/rancher-auth";
+const RANCHER_AUTH = "https://rancher-auth.brandnewops.com";
 
 const rancher = defineProvider({
   name: "Rancher",
