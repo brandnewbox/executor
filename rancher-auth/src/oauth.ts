@@ -29,8 +29,11 @@ interface Code {
 
 export function createHandler(config: Config) {
   const rancher = new Rancher(config.rancherUrl);
+  // The public URL without a trailing slash. A URL with no path prints as "https://host/", so
+  // building on String(publicUrl) would give "https://host//callback".
+  const root = config.publicUrl.href.replace(/\/$/, "");
   const base = config.publicUrl.pathname.replace(/\/$/, "");
-  const callbackUrl = `${config.publicUrl}/callback`;
+  const callbackUrl = `${root}/callback`;
   // Codes are stateless but single-use: remember redeemed ones until they expire.
   const redeemedCodes = new Map<string, number>();
 
@@ -145,9 +148,9 @@ export function createHandler(config: Config) {
   // Executor and other MCP clients try openid-configuration there.
   function metadata(): Response {
     return Response.json({
-      issuer: String(config.publicUrl),
-      authorization_endpoint: `${config.publicUrl}/authorize`,
-      token_endpoint: `${config.publicUrl}/token`,
+      issuer: root,
+      authorization_endpoint: `${root}/authorize`,
+      token_endpoint: `${root}/token`,
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],

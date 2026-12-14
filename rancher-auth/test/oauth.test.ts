@@ -92,6 +92,50 @@ describe("discovery", () => {
   });
 });
 
+describe("host-only public URL", () => {
+  const HOST_URL = "https://rancher-auth.example.com";
+  const hostOnly = () =>
+    createHandler(
+      loadConfig({
+        PUBLIC_URL: `${HOST_URL}/`,
+        RANCHER_URL: rancher.url,
+        RANCHER_CLIENT_ID: "client-rancher",
+        RANCHER_CLIENT_SECRET: "rancher-secret",
+        EXECUTOR_CLIENT_ID: "executor",
+        EXECUTOR_CLIENT_SECRET: "executor-secret",
+        EXECUTOR_REDIRECT_URI: EXECUTOR_CALLBACK,
+        SEALING_KEY: Buffer.alloc(32, 7).toString("base64"),
+      }),
+    );
+
+  test("publishes the issuer and endpoints without a trailing or double slash", async () => {
+    const res = await hostOnly()(new Request(`${HOST_URL}/.well-known/oauth-authorization-server`));
+    expect(res.status).toBe(200);
+    const metadata = await res.json();
+    expect(metadata.issuer).toBe(HOST_URL);
+    expect(metadata.authorization_endpoint).toBe(`${HOST_URL}/authorize`);
+    expect(metadata.token_endpoint).toBe(`${HOST_URL}/token`);
+  });
+
+  test("serves its routes at the root and sends Rancher a single-slash callback", async () => {
+    const handler = hostOnly();
+    expect((await handler(new Request(`${HOST_URL}/healthz`))).status).toBe(200);
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: "executor",
+      redirect_uri: EXECUTOR_CALLBACK,
+      state: "executor-state",
+      code_challenge: CHALLENGE,
+      code_challenge_method: "S256",
+      scope: "openid",
+    });
+    const res = await handler(new Request(`${HOST_URL}/authorize?${params}`));
+    expect(res.status).toBe(302);
+    const rancherAuthorize = new URL(res.headers.get("location")!);
+    expect(rancherAuthorize.searchParams.get("redirect_uri")).toBe(`${HOST_URL}/callback`);
+  });
+});
+
 describe("sign-in", () => {
   test("gives Executor a Rancher API token that outlives the Rancher login session", async () => {
     const toRancher = await handle(new Request(authorizeUrl()));
