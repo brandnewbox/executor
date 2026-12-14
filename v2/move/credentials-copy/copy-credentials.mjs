@@ -95,6 +95,13 @@ for (const [table, columns] of Object.entries(EXPECTED)) {
 }
 if (!tablesOk) fail("v1 tables do not match v1.6.11; nothing read");
 
+for (const r of db
+  .query("select plugin_id, collection, typeof(data) as t, count(*) as n from plugin_storage group by 1, 2, 3 order by 1, 2")
+  .all())
+  out(`v1 plugin_storage: ${r.plugin_id}/${r.collection} ${r.t} ${r.n}`);
+for (const r of db.query("select typeof(item_ids) as t, count(*) as n from connection group by 1").all())
+  out(`v1 connection.item_ids stored as ${r.t}: ${r.n}`);
+
 const tenants = db.query("select distinct tenant from connection").all().map((r) => r.tenant);
 out(`v1 tenants: ${tenants.length}`);
 if (tenants.length !== 1) fail("expected exactly one v1 tenant");
@@ -112,6 +119,22 @@ let key;
   } else fail("no v1 key (no EXECUTOR_SECRET_KEY, no secret.key)");
 }
 
+/** A stored JSON or text column as a string: v1's libSQL may store text columns as blobs. */
+const asText = (v) => (v instanceof Uint8Array ? new TextDecoder().decode(v) : typeof v === "string" ? v : null);
+/** Parses a JSON column, also when it was stored double-encoded (a JSON string of JSON). */
+function parseJson(v) {
+  let x = asText(v);
+  if (x === null) return { problem: `column type ${v === null ? "null" : typeof v}` };
+  for (let i = 0; i < 2 && typeof x === "string"; i++) {
+    try {
+      x = JSON.parse(x);
+    } catch {
+      return i === 0 ? { problem: "column is not JSON" } : { value: x };
+    }
+  }
+  return { value: x };
+}
+
 /** Decrypts one v1 value by its item id. Returns { value } or { problem }. Never logs. */
 function readValue(itemId) {
   const rows = db
@@ -119,12 +142,17 @@ function readValue(itemId) {
       "select owner, data from plugin_storage where plugin_id = 'encryptedSecrets' and collection = 'secrets' and key = ?",
     )
     .all(itemId);
-  if (rows.length === 0) return { problem: "no stored value" };
+  if (rows.length === 0) {
+    const anyPlugin = db.query("select count(*) as n from plugin_storage where key = ?").get(itemId).n;
+    return { problem: anyPlugin ? `stored under another plugin or collection (${anyPlugin} rows)` : "no stored value" };
+  }
   const row = rows.find((r) => r.owner === "org") ?? (rows.length === 1 ? rows[0] : null);
   if (!row) return { problem: `${rows.length} stored values, none org-owned` };
   try {
-    let payload = row.data;
-    if (payload.startsWith('"')) payload = JSON.parse(payload);
+    const parsed = parseJson(row.data);
+    if (parsed.problem) return { problem: `stored value: ${parsed.problem}` };
+    const payload = parsed.value;
+    if (typeof payload !== "string") return { problem: `stored value is a JSON ${Array.isArray(payload) ? "array" : typeof payload}` };
     const parts = payload.split(".");
     if (parts.length !== 4 || parts[0] !== "v1") return { problem: "unknown payload format" };
     const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(parts[1], "base64"));
@@ -159,12 +187,12 @@ for (const row of db
   .all()) {
   const target = ACCOUNT_TARGETS[row.integration];
   const item = { kind: "account", name: `${target.item}:${row.name}`, v1Name: row.name, target };
-  let ids = {};
-  try {
-    ids = JSON.parse(row.item_ids);
-  } catch {}
+  const parsedIds = parseJson(row.item_ids);
+  const ids = parsedIds.value && typeof parsedIds.value === "object" && !Array.isArray(parsedIds.value) ? parsedIds.value : {};
   const vars = Object.keys(ids);
-  if (row.provider !== "encrypted") item.problem = `provider ${row.provider}, not encrypted`;
+  if (parsedIds.problem) item.problem = `item_ids: ${parsedIds.problem}`;
+  else if (vars.length === 0) item.problem = `item_ids is ${Array.isArray(parsedIds.value) ? "an array" : typeof parsedIds.value} with no inputs`;
+  else if (row.provider !== "encrypted") item.problem = `provider ${row.provider}, not encrypted`;
   else if (!row.template.startsWith("apikey")) item.problem = `template ${row.template}, not an API key`;
   else if (vars.length !== 1) item.problem = `${vars.length} inputs (${vars.join(", ")}), expected 1`;
   else {
