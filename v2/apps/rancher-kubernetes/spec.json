@@ -203,6 +203,63 @@
       "$ref": "#/components/responses/NotFound"
      }
     }
+   },
+   "post": {
+    "operationId": "createNamespace",
+    "summary": "Create a namespace",
+    "description": "CHANGES THE CLUSTER; requires approval. Creates a namespace (like `kubectl create namespace <name>`). Body: `{apiVersion: \"v1\", kind: \"Namespace\", metadata: {name: \"...\"}}`. To put it in a Rancher project, add the annotation `field.cattle.io/projectId: \"<clusterId>:<projectId>\"`; without it the namespace is in no project and only cluster owners see it. Pass `dryRun: \"All\"` to validate without saving.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KubernetesObject"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created namespace",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Dry-run result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/Invalid"
+     }
+    }
    }
   },
   "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}": {
@@ -240,6 +297,53 @@
      },
      "404": {
       "$ref": "#/components/responses/NotFound"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteNamespace",
+    "summary": "Delete a namespace and everything in it",
+    "description": "DELETES FROM THE CLUSTER; requires approval. Deletes a namespace and every object in it, including volumes' claims and secrets (like `kubectl delete namespace <name>`). It cannot be undone. Pass `dryRun: \"All\"` to check without deleting.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The namespace, now terminating",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Deletion accepted",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      }
     }
    }
@@ -682,6 +786,53 @@
       "$ref": "#/components/responses/Invalid"
      }
     }
+   },
+   "delete": {
+    "operationId": "deleteResource",
+    "summary": "Delete an object of any namespaced type (generic)",
+    "description": "DELETES FROM THE CLUSTER; requires approval. Deletes one namespaced object in a named API group, including CRDs (like `kubectl delete <resource>.<group> <name> -n <namespace>`), for example a Certificate (`cert-manager.io`/`v1`/`certificates`). Objects it owns are deleted after it by Kubernetes' garbage collector. For core resources (configmaps, services, ...) use changes.deleteCoreResource. Pass `dryRun: \"All\"` to check without deleting.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The deleted object, or a Status",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Deletion accepted (finalizers pending)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     }
+    }
    }
   },
   "/k8s/clusters/{clusterId}/api/v1/namespaces/{namespace}/{resource}": {
@@ -815,6 +966,53 @@
      },
      "422": {
       "$ref": "#/components/responses/Invalid"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteCoreResource",
+    "summary": "Delete a core (v1) object such as a configmap, service or PVC",
+    "description": "DELETES FROM THE CLUSTER; requires approval. Deletes one namespaced object of a core `v1` type (like `kubectl delete <resource> <name> -n <namespace>`), for example a configmap, a service or a persistentvolumeclaim (its data may go with it). Do not use this on secrets: the response would contain the secret's values. For pods use changes.deletePod. Pass `dryRun: \"All\"` to check without deleting.",
+    "tags": [
+     "changes"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/dryRun"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The deleted object, or a Status",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Deletion accepted (finalizers pending)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KubernetesObject"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      }
     }
    }
