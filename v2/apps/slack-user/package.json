@@ -1,0 +1,12 @@
+{
+  "name": "@brandnewbox/slack-user",
+  "description": "The Slack Web API as the signed-in person (user token): DMs, private channels, search.",
+  "private": true,
+  "type": "module",
+  "executor": {
+    "title": "Slack (as you)"
+  },
+  "dependencies": {
+    "apps": "0.0.1-beta.140"
+  }
+}
