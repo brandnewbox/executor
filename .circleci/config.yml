@@ -1,7 +1,7 @@
 version: 2.1
 
 orbs:
-  drydock: brandnewbox/drydock@2.2.5
+  drydock: brandnewbox/drydock@2.5.0
 
 workflows:
   publish:
