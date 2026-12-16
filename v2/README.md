@@ -25,7 +25,7 @@ Executor v2 (beta) runs next to v1, at its own host, with its own data. v1
    address and v1's Rancher and bnb_mcp sign-ins fail.
 4. **Admin:** open `https://executor-v2.brandnewops.com` at once and finish **Set up Executor**
    (organization "Brand New Box"). The first person to do it becomes the owner.
-5. **Release through CircleCI:** tag `executor-v2-2.0.0-beta.87-bnb.1`. CircleCI re-publishes the
+5. **Release through CircleCI:** tag `executor-v2-2.0.0-beta.92-bnb.1`. CircleCI re-publishes the
    pinned image to our registry and points the deployment at it (as v1).
 6. **Move the setup:** `v2/move/README.md`.
 

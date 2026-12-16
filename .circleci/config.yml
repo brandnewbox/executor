@@ -64,7 +64,7 @@ workflows:
             tags:
               only: /^rancher-auth-v.*/
 
-  # Executor v2 beside v1. Tags look like executor-v2-2.0.0-beta.87-bnb.1, which
+  # Executor v2 beside v1. Tags look like executor-v2-2.0.0-beta.92-bnb.1, which
   # the v1 workflow's /^v.*/ filter does not match.
   publish-v2:
     jobs:
