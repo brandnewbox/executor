@@ -2,11 +2,13 @@
 // 1. Hide the OpenAPI tools whose responses carry passwords, URIs, keys or tokens.
 // 2. Add hand-written database tools whose `output` schema is an allow-list: the host drops
 //    every field the schema does not name (passwords, uri, private_connection, users, ...).
+// 3. databases.resetUserAuth: reset a database user's password without returning it.
 import {
   accountRouter,
   decodeJson,
   defineApp,
   defineProvider,
+  mutation,
   oauth2,
   object,
   query,
@@ -14,6 +16,7 @@ import {
   router,
   secrets,
   string,
+  boolean,
   withApprovals,
 } from "apps";
 import { always } from "apps/operations/approval";
@@ -67,6 +70,18 @@ type Account = Parameters<Parameters<typeof accountRouter>[1]>[0];
 const bearer = (account: any) =>
   `Bearer ${account.method === "oauth" ? account.fields.access_token : account.fields.token}`;
 
+// DigitalOcean sends null for empty fields (tags: null); the allow-list schemas take a missing
+// field, not null, so drop null fields before the host decodes the result.
+const dropNulls = (cluster: any) => {
+  if (cluster === null || typeof cluster !== "object") return cluster;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(cluster)) {
+    if (value === null) continue;
+    out[key] = key === "connection" ? dropNulls(value) : value;
+  }
+  return out;
+};
+
 const safeDatabases = (account: Account) =>
   router({
     listClusters: query(
@@ -80,7 +95,8 @@ const safeDatabases = (account: Account) =>
           signal,
           headers: { Authorization: bearer(account) },
         });
-        return (await response.json()) as never; // the host trims it to SafeClusterList
+        const body = (await response.json()) as any;
+        return { ...body, databases: (body?.databases ?? []).map(dropNulls) } as never; // trimmed to SafeClusterList
       },
     ),
     getCluster: query(
@@ -94,7 +110,35 @@ const safeDatabases = (account: Account) =>
           `${API}/v2/databases/${encodeURIComponent(database_cluster_uuid)}`,
           { signal, headers: { Authorization: bearer(account) } },
         );
-        return (await response.json()) as never;
+        const body = (await response.json()) as any;
+        return { ...body, database: dropNulls(body?.database) } as never;
+      },
+    ),
+    resetUserAuth: mutation(
+      {
+        description:
+          "Reset a database user's password (DigitalOcean reset_auth). Destructive: apps using the old password lose access until they get the new one from DigitalOcean. Returns only { ok, name }; the new password is never returned.",
+        input: object({ databaseClusterUuid: string({ minLength: 1 }), username: string({ minLength: 1 }) }),
+        output: object({ ok: boolean(), name: string() }),
+        annotations: { destructiveHint: true, readOnlyHint: false },
+        approval: always(),
+      },
+      async ({ fetch, signal }, { databaseClusterUuid, username }) => {
+        const response = await fetch(
+          `${API}/v2/databases/${encodeURIComponent(databaseClusterUuid)}/users/${encodeURIComponent(username)}/reset_auth`,
+          {
+            method: "POST",
+            signal,
+            headers: { Authorization: bearer(account), "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          },
+        );
+        if (!response.ok) {
+          const failure = (await response.json().catch(() => ({}))) as any;
+          throw new Error(`reset_auth failed: HTTP ${response.status} ${failure?.id ?? ""} ${failure?.message ?? ""}`.trim());
+        }
+        const body = (await response.json()) as any;
+        return { ok: true, name: String(body?.user?.name ?? username) };
       },
     ),
   });

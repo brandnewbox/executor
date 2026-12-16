@@ -18,7 +18,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CURATED, SKIP_CLIENT } from "./plan.mjs";
+import { CURATED, REPLACED, SKIP_CLIENT } from "./plan.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appsDir = join(here, "..", "apps");
@@ -241,7 +241,9 @@ const warnings = [];
 
 for (const integration of integrations) {
   const curated = CURATED[integration.slug];
-  if (curated) {
+  if (REPLACED[integration.slug]) {
+    warnings.push(`${integration.slug}: not moved; replaced in v2 by ${REPLACED[integration.slug]}.`);
+  } else if (curated) {
     let files = filesIn(join(appsDir, curated.dir));
     if (integration.slug === "rancher_kubernetes") {
       const text = integration.config?.specUrl ?? "";

@@ -1,0 +1,35 @@
+# The copy Job may only reach cluster DNS and the v2 pods. Nothing comes in.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: executor-credentials-copy
+  namespace: executor
+spec:
+  podSelector:
+    matchLabels:
+      app: executor-credentials-copy
+  policyTypes: ["Ingress", "Egress"]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: executor-v2
+          podSelector:
+            matchLabels:
+              app: executor-v2
+      ports:
+        - protocol: TCP
+          port: 4400

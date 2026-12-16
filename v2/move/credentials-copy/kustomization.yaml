@@ -1,0 +1,15 @@
+# kubectl apply -k .   (creates the ConfigMap with the script, the NetworkPolicy and the Job)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: executor
+resources:
+  - networkpolicy.yaml
+  - job.yaml
+configMapGenerator:
+  - name: executor-credentials-copy
+    files:
+      - copy-credentials.mjs
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    app: executor-credentials-copy

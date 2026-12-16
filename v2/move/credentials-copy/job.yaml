@@ -1,0 +1,97 @@
+# One-off Job: copies shared API keys and OAuth client secrets from Executor v1 to v2.
+# Runs on v1's node (its volume is ReadWriteOnce) and mounts that volume read-only.
+# MODE is dry-run here. For an apply, change MODE and set ALLOW (see README.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: executor-credentials-copy
+  namespace: executor
+  labels:
+    app: executor-credentials-copy
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: executor-credentials-copy
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: executor
+              topologyKey: kubernetes.io/hostname
+      securityContext:
+        # v1's files (secret.key is 0600) belong to root; no capabilities are kept.
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: copy
+          image: oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d
+          command: ["bun", "/app/copy-credentials.mjs"]
+          env:
+            - name: MODE
+              value: dry-run
+            - name: ALLOW
+              value: ""
+            - name: V2_URL
+              value: http://executor-v2.executor-v2.svc
+            - name: V2_HOST
+              value: executor-v2.brandnewops.com
+            - name: V2_ORG
+              value: executor
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: v1-data
+              mountPath: /v1-data
+              readOnly: true
+            - name: script
+              mountPath: /app
+              readOnly: true
+            - name: v2-token
+              mountPath: /v2-token
+              readOnly: true
+            - name: scratch
+              mountPath: /scratch
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: v1-data
+          persistentVolumeClaim:
+            claimName: executor-data
+            readOnly: true
+        - name: script
+          configMap:
+            name: executor-credentials-copy
+        - name: v2-token
+          secret:
+            secretName: executor-credentials-copy-token
+            defaultMode: 0400
+        - name: scratch
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
