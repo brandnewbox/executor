@@ -1,5 +1,4 @@
-// SendGrid: v1's sendgrid_com integration as a v2 app, over the same OpenAPI document
-// (apis.guru). One shared API key (v1's organization connection), linked by an app manager.
+// SendGrid, over its OpenAPI document (apis.guru). One shared API key, linked by an app manager.
 import { accountRouter, defineApp, defineProvider, object, router, secrets, string, withApprovals } from "apps";
 import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";

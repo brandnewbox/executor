@@ -41,7 +41,7 @@ When Rancher rejects the refresh credential (deleted, expired, or the person los
 | `RANCHER_URL` | `https://rancher2.brandnewops.com` |
 | `RANCHER_CLIENT_ID`, `RANCHER_CLIENT_SECRET` | The proxy's Rancher OIDC client. |
 | `EXECUTOR_CLIENT_ID`, `EXECUTOR_CLIENT_SECRET` | What Executor's OAuth app uses to authenticate to the proxy. |
-| `EXECUTOR_REDIRECT_URI` | Executor's OAuth callbacks, comma-separated, e.g. `https://executor.brandnewops.com/api/oauth/callback,https://executor-v2.brandnewops.com/api/oauth/callback`. The only redirects the proxy allows. A code goes back to the callback its sign-in started from and redeems only there. |
+| `EXECUTOR_REDIRECT_URI` | Executor's OAuth callbacks, comma-separated, e.g. `https://executor.brandnewops.com/api/oauth/callback`. The only redirects the proxy allows. A code goes back to the callback its sign-in started from and redeems only there. |
 | `SEALING_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts state, codes and refresh tokens. Changing it disconnects everyone. |
 | `ACCESS_TOKEN_TTL_HOURS` | Default 24. |
 | `REFRESH_TOKEN_TTL_DAYS` | Default 90. Rancher caps it at `auth-token-max-ttl-minutes`. |
@@ -67,7 +67,7 @@ git tag rancher-auth-v1
 git push origin rancher-auth-v1
 ```
 
-CircleCI builds `registry.digitalocean.com/brandnewbox/executor-rancher-auth:<tag>` from `rancher-auth/Dockerfile` and updates the `rancher-auth` Deployment in the `executor` namespace with Drydock. Executor's own `v*` tags don't build the proxy, and the proxy's tags don't build Executor.
+CircleCI builds `registry.digitalocean.com/brandnewbox/executor-rancher-auth:<tag>` from `rancher-auth/Dockerfile` and updates the `rancher-auth` Deployment in the `executor` namespace with Drydock. Executor's `executor-v2-*` tags don't build the proxy, and the proxy's tags don't build Executor.
 
 ## Deployment
 

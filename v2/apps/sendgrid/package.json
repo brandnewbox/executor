@@ -1,6 +1,6 @@
 {
   "name": "@brandnewbox/sendgrid",
-  "description": "Twilio SendGrid Web API v3 (the same OpenAPI document v1 used).",
+  "description": "Twilio SendGrid Web API v3.",
   "private": true,
   "type": "module",
   "executor": {

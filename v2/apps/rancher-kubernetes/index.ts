@@ -1,10 +1,7 @@
-// Rancher Kubernetes: v1's rancher_kubernetes integration as a v2 app.
-// spec.json is v1's OpenAPI document (YAML in v1, converted; spec.source.sha256 is the hash of
-// that YAML text, which v2/move/move.mjs checks against the v1 export). v2 only: spec.json adds
-// deleteResource, deleteCoreResource, createNamespace and deleteNamespace (mutations, so they ask
-// for approval like every other change).
+// Rancher Kubernetes: the clusters you can see in Rancher, over the OpenAPI document in spec.json.
 // Sign-in goes through rancher-auth (brandnewbox/executor rancher-auth/), which hands out
-// rolling Rancher API tokens. Register its client in v2 once (see v2/move/README.md).
+// rolling Rancher API tokens. Its client is registered once, in Settings → OAuth clients: ID
+// "executor", secret = Terraform's rancher_auth_executor_client_secret (brandnewbox-shared-stack).
 import { accountRouter, defineApp, defineProvider, oauth2, router, withApprovals } from "apps";
 import { always } from "apps/operations/approval";
 import { liveOpenapiRouter } from "apps/openapi";
@@ -45,7 +42,7 @@ export default defineApp({ user: { accounts: { rancher: rancher.many() } } }, as
       user?.accounts.rancher ?? [],
       (account) =>
         withApprovals(liveOpenapiRouter({ ...options, cache, fetch, signal, account }), (tool) =>
-          // Everything that changes a cluster asks first, as in v1.
+          // Everything that changes a cluster asks first.
           tool.kind === "mutation" ? always() : undefined,
         ),
       { signal },

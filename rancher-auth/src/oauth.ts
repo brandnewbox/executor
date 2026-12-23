@@ -4,8 +4,7 @@ import { log, renewGrant, startGrant, type Grant, type IssuedGrant } from "./gra
 import { Rancher, RancherError } from "./rancher";
 import { seal, unseal } from "./seal";
 
-// An OAuth 2.0 authorization server for one client, Executor (v1 and v2 share it,
-// each with its own callback in EXECUTOR_REDIRECT_URI). Sign-in is
+// An OAuth 2.0 authorization server for one client, Executor. Sign-in is
 // delegated to Rancher's OIDC provider; the tokens it hands Executor are
 // Rancher API tokens that outlive the Rancher login session.
 
@@ -70,7 +69,7 @@ export function createHandler(config: Config) {
     const params = url.searchParams;
     const pending = unseal<AuthorizeState>(config.sealingKey, "authorize", params.get("state"));
     if (!pending) return text(400, "This sign-in has expired. Start again from Executor.");
-    // Sign-ins started before callbacks were sealed in belong to the first (v1) callback.
+    // Sign-ins started before callbacks were sealed in belong to the first callback.
     pending.redirectUri ??= config.executorRedirectUris[0];
 
     const code = params.get("code");
