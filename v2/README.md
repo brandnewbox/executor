@@ -6,7 +6,7 @@
 | Image | `registry.digitalocean.com/brandnewbox/executor-v2:executor-v2-*` (upstream `executor-selfhost`, pinned by digest, `v2/Dockerfile`) |
 | Namespace / deployment | `executor-v2` / `executor-v2` |
 | Storage | PVC `executor-v2-data` (PGlite), 10Gi |
-| Secrets | `BETTER_AUTH_SECRET`, `EXECUTOR_ENCRYPTION_KEY` made by Terraform (`random_password`, `random_id`) |
+| Secrets | `BETTER_AUTH_SECRET`, `EXECUTOR_ENCRYPTION_KEY` made by Terraform (`random_password`) |
 | Infrastructure | `brandnewbox/brandnewbox-shared-stack` `executor-v2.tf` |
 | DNS | `brandnewbox/dns` `A("executor", BNB_LB)` |
 
