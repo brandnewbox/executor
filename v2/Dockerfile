@@ -1,6 +1,6 @@
-# Executor v2 (beta), deployed beside v1 at its own host. Upstream publishes a
-# ready self-host image; we pin it by version and digest and re-publish it to our
-# registry, so the cluster pulls from one place and every release is a tag here.
+# Executor v2 (beta). Upstream publishes a ready self-host image; we pin it by
+# version and digest and re-publish it to our registry, so the cluster pulls from
+# one place and every release is a tag here.
 # Bump both together; see v2/README.md.
 ARG EXECUTOR_V2_IMAGE=ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.99@sha256:654ad75c45a4a60fb264b2c7b448ebb831111dac34106a1cb164f1438fbdabc2
 

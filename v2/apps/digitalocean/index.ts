@@ -143,8 +143,7 @@ const safeDatabases = (account: Account) =>
     ),
   });
 
-// One shared account per DigitalOcean team (v1's organization connections), linked by an
-// app manager for everyone.
+// One shared account per DigitalOcean team, linked by an app manager for everyone.
 export default defineApp(
   { app: { accounts: { digitalocean: digitalocean.many() } }, icons },
   async ({ app, cache, fetch, signal }) => {

@@ -6,7 +6,7 @@ export interface Config {
   rancherClientSecret: string;
   executorClientId: string;
   executorClientSecret: string;
-  /** Executor callbacks the proxy may send codes to (v1 and v2 run side by side). */
+  /** Executor callbacks the proxy may send codes to. */
   executorRedirectUris: string[];
   /** AES-256-GCM key for state, codes and refresh tokens. Changing it disconnects everyone. */
   sealingKey: Buffer;
