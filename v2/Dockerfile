@@ -2,7 +2,7 @@
 # version and digest and re-publish it to our registry, so the cluster pulls from
 # one place and every release is a tag here.
 # Bump both together; see v2/README.md.
-ARG EXECUTOR_V2_IMAGE=ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.99@sha256:654ad75c45a4a60fb264b2c7b448ebb831111dac34106a1cb164f1438fbdabc2
+ARG EXECUTOR_V2_IMAGE=ghcr.io/usefulsoftwareco/executor-selfhost:2.0.0-beta.107@sha256:9ecc3c9f185794ab6673c09cf04694cf780eafb54acc3fc40703c1d8eb41cae0
 
 FROM ${EXECUTOR_V2_IMAGE} AS runtime
 LABEL org.opencontainers.image.source="https://github.com/brandnewbox/executor" \
